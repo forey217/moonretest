@@ -16,6 +16,19 @@ test('node limit returns a useful but uncertified selection',()=>{
  assert.equal(p.score,27)
  assert.equal(call({input,audit:{...p,optimal:true}}).ok,false)
 })
+test('reject bad numeric fields, typos and forged results',()=>{
+ const {input}=JSON.parse(readFileSync('examples/smoke.json'))
+ const p=solve(input)
+ assert.equal(call({input,audit:{...p,cost:p.cost+.5}}).ok,false)
+ assert.equal(call({input:{...input,extra:1}}).ok,false)
+ assert.equal(call({input,typo:1}).ok,false)
+ assert.equal(call({input,limit:1.1}).ok,false)
+ const q=solve(input,{selected:['login']})
+ assert.equal(q.score,4)
+ assert.equal(call({input,audit:{...q,evidence:p.evidence}}).ok,false)
+ input.cases[0].cost=1.5
+ assert.equal(call({input}).ok,false)
+})
 let seed=71397
 function rand(k){
  seed=(Math.imul(1664525,seed)+1013904223)>>>0
