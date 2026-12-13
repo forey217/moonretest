@@ -1,0 +1,45 @@
+{
+  "input": {
+    "needs": [
+      {
+        "id": "sync",
+        "copies": 2,
+        "weight": 6
+      },
+      {
+        "id": "cache",
+        "copies": 1,
+        "weight": 4
+      }
+    ],
+    "cases": [
+      {
+        "id": "stable",
+        "cost": 3,
+        "covers": [
+          "sync"
+        ]
+      },
+      {
+        "id": "flaky",
+        "cost": 1,
+        "covers": [
+          "sync",
+          "cache"
+        ]
+      },
+      {
+        "id": "cacheUnit",
+        "cost": 0,
+        "covers": [
+          "cache"
+        ]
+      }
+    ],
+    "budget": 12,
+    "mandatory": [],
+    "excluded": [
+      "flaky"
+    ]
+  }
+}

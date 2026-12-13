@@ -1,0 +1,50 @@
+{
+  "input": {
+    "needs": [
+      {
+        "id": "refund",
+        "copies": 1,
+        "weight": 20
+      },
+      {
+        "id": "list",
+        "copies": 1,
+        "weight": 3
+      },
+      {
+        "id": "email",
+        "copies": 1,
+        "weight": 4
+      }
+    ],
+    "cases": [
+      {
+        "id": "core",
+        "cost": 4,
+        "covers": [
+          "refund"
+        ]
+      },
+      {
+        "id": "ui",
+        "cost": 3,
+        "covers": [
+          "list",
+          "email"
+        ]
+      },
+      {
+        "id": "all",
+        "cost": 8,
+        "covers": [
+          "list",
+          "email",
+          "refund"
+        ]
+      }
+    ],
+    "budget": 5,
+    "mandatory": [],
+    "excluded": []
+  }
+}

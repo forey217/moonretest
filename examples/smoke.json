@@ -1,0 +1,59 @@
+{
+  "input": {
+    "needs": [
+      {
+        "id": "pay",
+        "copies": 2,
+        "weight": 10
+      },
+      {
+        "id": "auth",
+        "copies": 1,
+        "weight": 4
+      },
+      {
+        "id": "search",
+        "copies": 1,
+        "weight": 3
+      }
+    ],
+    "cases": [
+      {
+        "id": "login",
+        "cost": 1,
+        "covers": [
+          "auth"
+        ]
+      },
+      {
+        "id": "wallet",
+        "cost": 4,
+        "covers": [
+          "pay"
+        ]
+      },
+      {
+        "id": "checkout",
+        "cost": 5,
+        "covers": [
+          "pay",
+          "search"
+        ]
+      },
+      {
+        "id": "slow",
+        "cost": 10,
+        "covers": [
+          "pay",
+          "auth",
+          "search"
+        ]
+      }
+    ],
+    "budget": 10,
+    "mandatory": [
+      "login"
+    ],
+    "excluded": []
+  }
+}
