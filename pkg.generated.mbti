@@ -1,0 +1,83 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "forey217/moonretest"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn audit(Suite, Plan) -> Unit raise InputError
+
+pub fn evaluate(Suite, Array[String]) -> Plan raise InputError
+
+pub fn run_json(String) -> String
+
+pub fn select_cases(Suite, limit? : Int) -> Plan raise InputError
+
+// Errors
+pub suberror InputError {
+  Bad(String)
+}
+
+// Types and methods
+pub(all) struct Case {
+  id : String
+  cost : Int
+  covers : Array[String]
+} derive(Eq, ToJson, @json.FromJson)
+pub fn Case::equal(Self, Self) -> Bool
+pub fn Case::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Case::not_equal(Self, Self) -> Bool
+pub fn Case::to_json(Self) -> Json
+
+pub(all) struct Evidence {
+  need : String
+  witnesses : Array[String]
+  missing : Int
+  available : Int
+} derive(Eq, ToJson, @json.FromJson)
+pub fn Evidence::equal(Self, Self) -> Bool
+pub fn Evidence::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Evidence::not_equal(Self, Self) -> Bool
+pub fn Evidence::to_json(Self) -> Json
+
+pub(all) struct Need {
+  id : String
+  copies : Int
+  weight : Int
+} derive(Eq, ToJson, @json.FromJson)
+pub fn Need::equal(Self, Self) -> Bool
+pub fn Need::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Need::not_equal(Self, Self) -> Bool
+pub fn Need::to_json(Self) -> Json
+
+pub(all) struct Plan {
+  selected : Array[String]
+  cost : Int
+  score : Int
+  target : Int
+  evidence : Array[Evidence]
+  optimal : Bool
+  explored : Int
+} derive(Eq, ToJson, @json.FromJson)
+pub fn Plan::equal(Self, Self) -> Bool
+pub fn Plan::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Plan::not_equal(Self, Self) -> Bool
+pub fn Plan::to_json(Self) -> Json
+
+pub(all) struct Suite {
+  needs : Array[Need]
+  cases : Array[Case]
+  mandatory : Array[String]
+  excluded : Array[String]
+  budget : Int
+} derive(Eq, ToJson, @json.FromJson)
+pub fn Suite::equal(Self, Self) -> Bool
+pub fn Suite::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Suite::not_equal(Self, Self) -> Bool
+pub fn Suite::to_json(Self) -> Json
+pub fn Suite::validate(Self) -> Unit raise InputError
+
+// Type aliases
+
+// Traits
