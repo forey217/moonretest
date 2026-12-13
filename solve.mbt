@@ -3,6 +3,7 @@ priv struct Search {
   suite : Suite
   goals : Array[Array[Int32]]
   counts : Array[Int32]
+  suffix : Array[Array[Int32]]
   pool : Array[Int32]
   chosen : Array[Int32]
   mut best : Array[Int32]
@@ -45,6 +46,25 @@ fn Search::visit(self : Search, k : Int32, cost : Int32, score : Int32) -> Unit 
     self.best = self.chosen.copy()
   }
   if k == self.pool.length() {
+    return
+  }
+  // Even buying every remaining case cannot cover more than this.
+  let mut upper = score
+  for j, n in self.suite.needs {
+    let open = n.copies - self.counts[j]
+    if open > 0 {
+      upper += n.weight *
+        (if open < self.suffix[k][j] { open } else { self.suffix[k][j] })
+    }
+  }
+  if upper < self.score ||
+    (
+      upper == self.score &&
+      (
+        cost > self.cost ||
+        (cost == self.cost && self.chosen.length() >= self.best.length())
+      )
+    ) {
     return
   }
   let i = self.pool[k]
@@ -136,6 +156,7 @@ pub fn select_cases(
     suite,
     goals: suite.cases.map(c => c.covers.map(k => idx[k])),
     counts: suite.needs.map(_ => 0),
+    suffix: [],
     pool: [],
     chosen: [],
     best: [],
@@ -158,6 +179,51 @@ pub fn select_cases(
     } else if !blocked.contains(c.id) {
       s.pool.push(i)
     }
+  }
+  // Build a useful incumbent even if the caller allows only one DFS node.
+  let density = suite.cases.map(c => {
+    if c.cost == 0 {
+      0.0
+    } else {
+      c.cost.to_double()
+    }
+  })
+  for i in s.pool {
+    density[i] = s.gain(i).to_double() /
+      (if density[i] == 0 { 0.0000001 } else { density[i] })
+  }
+  s.pool.sort_by((a, b) => {
+    if density[a] == density[b] {
+      a.compare(b)
+    } else {
+      density[b].compare(density[a])
+    }
+  })
+  s.best = s.chosen.copy()
+  s.cost = cost
+  s.score = score
+  let base = s.counts.copy()
+  for i in s.pool {
+    let gain = s.gain(i)
+    if gain > 0 && s.cost + suite.cases[i].cost <= suite.budget {
+      s.best.push(i)
+      s.score += gain
+      s.cost += suite.cases[i].cost
+      for j in s.goals[i] {
+        s.counts[j] += 1
+      }
+    }
+    s.suffix.push([])
+  }
+  for j, v in base {
+    s.counts[j] = v
+  }
+  let sums = base.map(_ => 0)
+  for k = s.pool.length() - 1; k >= 0; k = k - 1 {
+    for j in s.goals[s.pool[k]] {
+      sums[j] += 1
+    }
+    s.suffix[k] = sums.copy()
   }
   s.visit(0, cost, score)
   s.best.sort()

@@ -9,6 +9,13 @@ function solve(input,options={}){
  assert.equal(call({input,audit:r.result}).ok,true,JSON.stringify(r))
  return r.result
 }
+test('node limit returns a useful but uncertified selection',()=>{
+ const {input}=JSON.parse(readFileSync('examples/smoke.json'))
+ const p=solve(input,{limit:1})
+ assert.equal(p.optimal,false)
+ assert.equal(p.score,27)
+ assert.equal(call({input,audit:{...p,optimal:true}}).ok,false)
+})
 let seed=71397
 function rand(k){
  seed=(Math.imul(1664525,seed)+1013904223)>>>0
