@@ -1,35 +1,40 @@
 ///|
+#derive(FromJson, ToJson, Eq)
 pub(all) struct Need {
   id : String
   copies : Int32
   weight : Int32
-} derive(FromJson, ToJson, Eq)
+}
 
 ///|
+#derive(FromJson, ToJson, Eq)
 pub(all) struct Case {
   id : String
   cost : Int32
   covers : Array[String]
-} derive(FromJson, ToJson, Eq)
+}
 
 ///|
+#derive(FromJson, ToJson, Eq)
 pub(all) struct Suite {
   needs : Array[Need]
   cases : Array[Case]
   mandatory : Array[String]
   excluded : Array[String]
   budget : Int32
-} derive(FromJson, ToJson, Eq)
+}
 
 ///|
+#derive(FromJson, ToJson, Eq)
 pub(all) struct Evidence {
   need : String
   witnesses : Array[String]
   missing : Int32
   available : Int32
-} derive(FromJson, ToJson, Eq)
+}
 
 ///|
+#derive(FromJson, ToJson, Eq)
 pub(all) struct Plan {
   selected : Array[String]
   cost : Int32
@@ -38,7 +43,7 @@ pub(all) struct Plan {
   evidence : Array[Evidence]
   optimal : Bool
   explored : Int32
-} derive(FromJson, ToJson, Eq)
+}
 
 ///|
 pub extend Need with Eq::{equal, not_equal}

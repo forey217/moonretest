@@ -12,13 +12,22 @@ jobs:
           node-version: '24'
       - uses: hustcer/setup-moonbit@87e2bdf5cf20d3b6f5c5f266a8a513f503bb5b76
         with:
-          version: '0.10.15+943464bfa'
-          core-version: '0.10.15+943464bfa'
-      - run: moon version --all
+          version: '1.0.0-rc3+59b6157b9'
+          core-version: '1.0.0-rc3+59b6157b9'
+      - name: Verify compiler and core toolchain
+        run: |
+          moon version --all
+          moon version --all | grep -F 'moonc v1.0.0-rc3+59b6157b9'
       - run: moon fmt --check
       - run: moon check --target js --deny-warn
+      - run: moon build --target js --release --deny-warn
+      - name: Check tracked public interfaces
+        run: |
+          moon info
+          git diff --exit-code -- '*.mbti'
       - run: moon test --target js --deny-warn
       - run: moon test --target wasm-gc --deny-warn
       - run: moon test --target wasm --deny-warn
       - run: moon test --target native --deny-warn
+      - run: moon test --target js --release --deny-warn
       - run: npm run verify
