@@ -10,7 +10,7 @@ priv struct Search {
   mut score : Int32
   mut cost : Int32
   mut visits : Int32
-  mut stopped : Bool
+  mut unexplored : Int32
   limit : Int32
 }
 
@@ -27,12 +27,7 @@ fn Search::gain(self : Search, i : Int32) -> Int32 {
 }
 
 ///|
-fn Search::visit(self : Search, k : Int32, cost : Int32, score : Int32) -> Unit {
-  if self.visits >= self.limit {
-    self.stopped = true
-    return
-  }
-  self.visits += 1
+fn Search::consider(self : Search, cost : Int32, score : Int32) -> Unit {
   if score > self.score ||
     (
       score == self.score &&
@@ -45,46 +40,139 @@ fn Search::visit(self : Search, k : Int32, cost : Int32, score : Int32) -> Unit 
     self.cost = cost
     self.best = self.chosen.copy()
   }
-  if k == self.pool.length() {
-    return
-  }
-  // Even buying every remaining case cannot cover more than this.
+}
+
+///|
+/// Count each uncovered copy at most once, even when many cases overlap.
+fn Search::coverage_bound(self : Search, k : Int32, score : Int32) -> Int32 {
   let mut upper = score
   for j, n in self.suite.needs {
     let open = n.copies - self.counts[j]
     if open > 0 {
-      upper += n.weight *
-        (if open < self.suffix[k][j] { open } else { self.suffix[k][j] })
+      upper += n.weight * open.min(self.suffix[k][j])
     }
   }
-  if upper < self.score ||
-    (
-      upper == self.score &&
-      (
-        cost > self.cost ||
-        (cost == self.cost && self.chosen.length() >= self.best.length())
-      )
-    ) {
+  upper
+}
+
+///|
+fn Search::visit(
+  self : Search,
+  bounds : Bounds,
+  k : Int32,
+  cost : Int32,
+  score : Int32,
+) -> Unit {
+  let upper = score + bounds.additional(k, self.suite.budget - cost)
+  if self.visits >= self.limit {
+    // Include the first skipped subtree AND every unvisited sibling in the
+    // ceiling. No node is expanded and no incumbent changes after the limit.
+    let cap = if k == self.pool.length() {
+      score
+    } else {
+      upper.min(self.coverage_bound(k, score))
+    }
+    self.unexplored = self.unexplored.max(cap)
     return
+  }
+  self.visits += 1
+  self.consider(cost, score)
+  if k == self.pool.length() || upper < self.score {
+    return
+  }
+  let bound = upper.min(self.coverage_bound(k, score))
+  if bound < self.score {
+    return
+  }
+  if bound == self.score {
+    // To tie, even the best remaining gain needs at least this many cases.
+    // Only prune if no tie can improve either secondary objective.
+    let gain = bounds.max_gain[k]
+    let required = (self.score - score + gain - 1) / gain
+    let cheapest = cost + required * bounds.min_cost[k]
+    if cheapest > self.cost ||
+      (
+        cheapest == self.cost &&
+        self.chosen.length() + required >= self.best.length()
+      ) {
+      return
+    }
   }
   let i = self.pool[k]
   let next = cost + self.suite.cases[i].cost
-  let gain = self.gain(i)
-  if gain > 0 && next <= self.suite.budget {
+  if next <= self.suite.budget {
+    let gain = self.gain(i)
+    if gain > 0 {
+      self.chosen.push(i)
+      for j in self.goals[i] {
+        self.counts[j] += 1
+      }
+      self.visit(bounds, k + 1, next, score + gain)
+      for j in self.goals[i] {
+        self.counts[j] -= 1
+      }
+      ignore(self.chosen.pop())
+    }
+  }
+  self.visit(bounds, k + 1, cost, score)
+}
+
+///|
+/// Update marginal gains only when a goal becomes saturated. Compare the
+/// greedy plan against every affordable singleton to avoid density traps.
+fn Search::seed(
+  self : Search,
+  gains : Array[Int32],
+  cost : Int32,
+  score : Int32,
+) -> Unit {
+  self.consider(cost, score)
+  let affected : Array[Array[Int32]] = self.suite.needs.map(_ => [])
+  for i in self.pool {
     self.chosen.push(i)
+    self.consider(cost + self.suite.cases[i].cost, score + gains[i])
+    ignore(self.chosen.pop())
     for j in self.goals[i] {
-      self.counts[j] += 1
+      affected[j].push(i)
     }
-    self.visit(k + 1, next, score + gain)
-    for j in self.goals[i] {
-      self.counts[j] -= 1
+  }
+  let fixed = self.chosen.length()
+  let counts = self.counts.copy()
+  let remaining = gains.copy()
+  let mut total = cost
+  let mut earned = score
+  for _ in self.pool {
+    let mut next = -1
+    for i in self.pool {
+      if remaining[i] > 0 &&
+        total + self.suite.cases[i].cost <= self.suite.budget &&
+        (next < 0 || compare_density(self.suite, remaining, i, next) < 0) {
+        next = i
+      }
     }
+    if next < 0 {
+      break
+    }
+    total += self.suite.cases[next].cost
+    earned += remaining[next]
+    remaining[next] = 0
+    self.chosen.push(next)
+    for j in self.goals[next] {
+      counts[j] += 1
+      if counts[j] == self.suite.needs[j].copies {
+        for i in affected[j] {
+          remaining[i] -= self.suite.needs[j].weight
+        }
+      }
+    }
+  }
+  self.consider(total, earned)
+  while self.chosen.length() > fixed {
     ignore(self.chosen.pop())
   }
-  if !self.stopped {
-    self.visit(k + 1, cost, score)
-  }
 }
+
+///|
 
 ///|
 fn Suite::describe(
@@ -143,10 +231,7 @@ fn Suite::describe(
 }
 
 ///|
-pub fn select_cases(
-  suite : Suite,
-  limit~ : Int32 = 50000,
-) -> Plan raise InputError {
+fn solve(suite : Suite, limit : Int32) -> (Plan, Int32) raise InputError {
   suite.validate()
   guard limit >= 1 && limit <= 2000000 else { raise Bad("invalid node limit") }
   let idx = unique(suite.needs.map(n => n.id))
@@ -163,7 +248,7 @@ pub fn select_cases(
     score: -1,
     cost: 0,
     visits: 0,
-    stopped: false,
+    unexplored: -1,
     limit,
   }
   let mut cost = 0
@@ -176,56 +261,49 @@ pub fn select_cases(
         s.counts[j] += 1
       }
       s.chosen.push(i)
-    } else if !blocked.contains(c.id) {
-      s.pool.push(i)
     }
   }
-  // Build a useful incumbent even if the caller allows only one DFS node.
-  let density = suite.cases.map(c => {
-    if c.cost == 0 {
-      0.0
-    } else {
-      c.cost.to_double()
-    }
-  })
-  for i in s.pool {
-    density[i] = s.gain(i).to_double() /
-      (if density[i] == 0 { 0.0000001 } else { density[i] })
-  }
-  s.pool.sort_by((a, b) => {
-    if density[a] == density[b] {
-      a.compare(b)
-    } else {
-      density[b].compare(density[a])
-    }
-  })
-  s.best = s.chosen.copy()
-  s.cost = cost
-  s.score = score
-  let base = s.counts.copy()
-  for i in s.pool {
-    let gain = s.gain(i)
-    if gain > 0 && s.cost + suite.cases[i].cost <= suite.budget {
-      s.best.push(i)
-      s.score += gain
-      s.cost += suite.cases[i].cost
-      for j in s.goals[i] {
-        s.counts[j] += 1
+  let gains = suite.cases.map(_ => 0)
+  for i, c in suite.cases {
+    if !fixed.contains(c.id) &&
+      !blocked.contains(c.id) &&
+      cost + c.cost <= suite.budget {
+      gains[i] = s.gain(i)
+      if gains[i] > 0 {
+        s.pool.push(i)
       }
     }
+  }
+  s.pool.sort_by((a, b) => compare_density(suite, gains, a, b))
+  let bounds = Bounds::new(suite, s.pool, gains)
+  s.seed(gains, cost, score)
+  for _ in s.pool {
     s.suffix.push([])
   }
-  for j, v in base {
-    s.counts[j] = v
-  }
-  let sums = base.map(_ => 0)
+  let sums = s.counts.map(_ => 0)
   for k = s.pool.length() - 1; k >= 0; k = k - 1 {
     for j in s.goals[s.pool[k]] {
       sums[j] += 1
     }
     s.suffix[k] = sums.copy()
   }
-  s.visit(0, cost, score)
+  s.visit(bounds, 0, cost, score)
   s.best.sort()
-  suite.describe(s.best.map(i => suite.cases[i].id), !s.stopped, s.visits)
+  let plan = suite.describe(
+    s.best.map(i => suite.cases[i].id),
+    s.unexplored < 0,
+    s.visits,
+  )
+  (plan, s.score.max(s.unexplored))
+}
+
+///|
+/// Maximize weighted coverage, then minimize total cost and finally case count.
+/// If the search budget expires, the returned selection is still feasible.
+pub fn select_cases(
+  suite : Suite,
+  limit~ : Int32 = 50000,
+) -> Plan raise InputError {
+  let (plan, _) = solve(suite, limit)
+  plan
 }
