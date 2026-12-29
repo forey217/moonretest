@@ -1,24 +1,38 @@
 ///|
 fn execute(request : String) -> Json raise {
-  guard request.length() <= 3000000 else { raise Bad("request too large") }
-  guard @json.parse(request) is Object(fields) &&
+  guard parse_request(request) is Object(fields) &&
     fields.get("input") is Some(data) else {
     raise Bad("expected input")
   }
-  guard fields.length() == 1 ||
+  let options = fields.length() -
+    1 -
+    (if fields.contains("timings") { 1 } else { 0 })
+  let reviewing = fields.get("review") is Some(True)
+  guard options == 0 ||
     (
-      fields.length() == 2 &&
+      options == 1 &&
       (
         fields.contains("audit") ||
         fields.contains("selected") ||
-        fields.contains("limit")
+        fields.contains("limit") ||
+        reviewing
       )
-    ) else {
+    ) ||
+    (options == 2 && reviewing && fields.contains("limit")) else {
     raise Bad("unexpected or conflicting option")
   }
-  let input : Suite = @json.from_json(data)
-  guard data == input.to_json() else {
+  let original : Suite = @json.from_json(data)
+  guard data == original.to_json() else {
     raise Bad("unknown input field or noninteger")
+  }
+  let input = if fields.get("timings") is Some(records) {
+    let timings : Array[Timing] = @json.from_json(records)
+    guard records == @json.to_json(timings) else {
+      raise Bad("unexpected timing field")
+    }
+    original.with_timings(timings)
+  } else {
+    original
   }
   if fields.get("audit") is Some(value) {
     let plan : Plan = @json.from_json(value)
@@ -37,7 +51,11 @@ fn execute(request : String) -> Json raise {
   if fields.get("limit") is Some(v) && v != Json::number(limit.to_double()) {
     raise Bad("expected integer limit")
   }
-  select_cases(input, limit~).to_json()
+  if reviewing {
+    @json.to_json(review(input, limit~))
+  } else {
+    select_cases(input, limit~).to_json()
+  }
 }
 
 ///|

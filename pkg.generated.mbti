@@ -10,6 +10,8 @@ pub fn audit(Suite, Plan) -> Unit raise InputError
 
 pub fn evaluate(Suite, Array[String]) -> Plan raise InputError
 
+pub fn review(Suite, limit? : Int32) -> Review raise InputError
+
 pub fn run_json(String) -> String
 
 pub fn select_cases(Suite, limit? : Int32) -> Plan raise InputError
@@ -43,6 +45,15 @@ pub fn Evidence::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.
 pub fn Evidence::not_equal(Self, Self) -> Bool
 pub fn Evidence::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
+pub(all) struct Gap {
+  need : String
+  additions : Array[String]
+  extra_cost : Int32
+  extra_budget : Int32
+  unavailable : Int32
+}
+
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Need {
   id : String
@@ -69,6 +80,13 @@ pub fn Plan::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.Json
 pub fn Plan::not_equal(Self, Self) -> Bool
 pub fn Plan::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
+pub(all) struct Review {
+  plan : Plan
+  score_ceiling : Int32
+  gaps : Array[Gap]
+}
+
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Suite {
   needs : Array[Need]
@@ -82,6 +100,13 @@ pub fn Suite::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.Jso
 pub fn Suite::not_equal(Self, Self) -> Bool
 pub fn Suite::to_json(Self) -> @json.Json
 pub fn Suite::validate(Self) -> Unit raise InputError
+pub fn Suite::with_timings(Self, Array[Timing]) -> Self raise InputError
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Timing {
+  id : String
+  samples : Array[Int32]
+}
 
 // Type aliases
 

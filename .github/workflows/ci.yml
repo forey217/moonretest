@@ -30,4 +30,5 @@ jobs:
       - run: moon test --target wasm --deny-warn
       - run: moon test --target native --deny-warn
       - run: moon test --target js --release --deny-warn
+      - run: moon run cmd/demo --target js --deny-warn
       - run: npm run verify
