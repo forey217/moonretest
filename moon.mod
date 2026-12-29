@@ -1,12 +1,12 @@
 name = "forey217/moonretest"
 
-version = "0.1.0"
+version = "0.2.0"
 
 license = "MIT"
 
 repository = "https://github.com/forey217/moonretest"
 
-description = "Budget-aware regression test selection with redundant coverage and replayable witnesses"
+description = "Budgeted regression selection with timing history, score bounds and auditable coverage gaps"
 
 preferred_target = "js"
 
